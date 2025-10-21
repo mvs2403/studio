@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import type { Receipt } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { extractDataFromReceipt } from '@/app/actions';
 import ReceiptList from '@/components/receipt-list';
@@ -10,141 +9,96 @@ import SpendingAnalytics from '@/components/spending-analytics';
 import ReceiptEntry from './receipt-entry';
 import { ExtractReceiptDataOutput } from '@/ai/flows/extract-receipt-data';
 import { EditReceiptSheet } from './edit-receipt-sheet';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, doc, writeBatch, serverTimestamp, getDocs, query, where } from 'firebase/firestore';
+import type { Receipt } from '@/lib/types';
+import { addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
-const BUDGET_STORAGE_KEY = 'fuelwise_budget';
-const RECEIPTS_STORAGE_KEY = 'fuelwise_receipts';
-
-type ToastInfo = {
-  type: 'add' | 'update' | 'delete' | 'edit';
-  location?: string;
-};
 
 export default function Dashboard() {
-  const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const { user } = useUser();
+  const firestore = useFirestore();
+  
+  const receiptsRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/fuel_receipts`) : null, [user, firestore]);
+  const { data: receipts = [], isLoading: receiptsLoading } = useCollection<Receipt>(receiptsRef);
+
+  const budgetsRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/budgets`) : null, [user, firestore]);
+  const { data: budgets, isLoading: budgetsLoading } = useCollection(budgetsRef);
+
   const [budget, setBudget] = useState<number>(3000);
   const [isLoading, setIsLoading] = useState(false);
-  const [storageError, setStorageError] = useState<string | null>(null);
   const { toast } = useToast();
-  const lastToastInfo = useRef<ToastInfo | null>(null);
   const [editingReceipt, setEditingReceipt] = useState<Receipt | null>(null);
 
-
-  // Effect for loading data from localStorage on initial render
+  const currentMonthId = useMemo(() => new Date().toISOString().slice(0, 7), []); // YYYY-MM
+  
   useEffect(() => {
-    try {
-      const storedBudget = localStorage.getItem(BUDGET_STORAGE_KEY);
-      if (storedBudget) {
-        setBudget(JSON.parse(storedBudget));
+    if (budgets && budgets.length > 0) {
+      const currentMonthBudget = budgets.find(b => b.id === currentMonthId);
+      if (currentMonthBudget) {
+        setBudget(currentMonthBudget.amount);
       }
-      const storedReceipts = localStorage.getItem(RECEIPTS_STORAGE_KEY);
-      if (storedReceipts) {
-        setReceipts(JSON.parse(storedReceipts));
-      }
-    } catch (error) {
-      console.error("Failed to load data from localStorage", error);
-      setStorageError("There was an error reading your saved budget and receipts.");
     }
-  }, []);
+  }, [budgets, currentMonthId]);
 
-  // Effect for showing toast on storage error
-  useEffect(() => {
-    if (storageError) {
+  const handleBudgetChange = (newBudget: number) => {
+    setBudget(newBudget);
+    if(user && firestore) {
+      const budgetDocRef = doc(firestore, `users/${user.uid}/budgets`, currentMonthId);
+      setDocumentNonBlocking(budgetDocRef, { amount: newBudget, month: currentMonthId }, { merge: true });
+    }
+  };
+  
+  const addOrUpdateReceipt = async (receiptData: ExtractReceiptDataOutput, imageUrl: string) => {
+    if (!user || !firestore) return;
+    
+    // Check for duplicates
+    const q = query(
+      receiptsRef!,
+      where("date", "==", receiptData.date),
+      where("location", "==", receiptData.location),
+      where("amount", "==", receiptData.amount)
+    );
+
+    const querySnapshot = await getDocs(q);
+
+    if (!querySnapshot.empty) {
+      // Update existing receipt
+      const docToUpdate = querySnapshot.docs[0];
+      updateDocumentNonBlocking(docToUpdate.ref, { 
+        ...receiptData, 
+        imageUrl: imageUrl || docToUpdate.data().imageUrl,
+        updatedAt: serverTimestamp(),
+      });
       toast({
-        title: "Could not load saved data",
-        description: storageError,
-        variant: "destructive",
+          title: 'Transaction Updated',
+          description: `Updated transaction from ${receiptData.location}.`,
+      });
+    } else {
+      // Add new receipt
+      const newReceipt = {
+        ...receiptData,
+        imageUrl,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      addDocumentNonBlocking(receiptsRef!, newReceipt);
+      toast({
+          title: 'Success!',
+          description: `Added transaction from ${receiptData.location}.`,
       });
     }
-  }, [storageError, toast]);
-
-  // Effect for saving budget to localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify(budget));
-    } catch (error) {
-      console.error("Failed to save budget to localStorage", error);
-      setStorageError("Could not save your budget settings.");
-    }
-  }, [budget]);
-
-  // Effect for saving receipts to localStorage and showing toasts
-  useEffect(() => {
-    try {
-        localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts));
-        if (lastToastInfo.current) {
-            const { type, location } = lastToastInfo.current;
-            if (type === 'add' && location) {
-                toast({
-                    title: 'Success!',
-                    description: `Added transaction from ${location}.`,
-                });
-            } else if (type === 'update' && location) {
-                toast({
-                    title: 'Transaction Updated',
-                    description: `Updated transaction from ${location}.`,
-                });
-            } else if (type === 'delete') {
-                toast({
-                    title: 'Receipt Removed',
-                    description: 'The transaction has been deleted.',
-                });
-            } else if (type === 'edit') {
-              toast({
-                  title: 'Transaction Updated',
-                  description: 'Your changes have been saved.',
-              });
-            }
-            lastToastInfo.current = null; // Reset after showing
-        }
-    } catch (error) {
-        console.error("Failed to save receipts to localStorage", error);
-        setStorageError("Could not save your receipts.");
-    }
-  }, [receipts, toast]);
-
-  const addOrUpdateReceipt = (receiptData: ExtractReceiptDataOutput, imageUrl: string) => {
-    let isUpdate = false;
-    setReceipts(prev => {
-      const existingReceiptIndex = prev.findIndex(
-        (r) =>
-          new Date(r.date).toDateString() === new Date(receiptData.date).toDateString() &&
-          r.location.toLowerCase() === receiptData.location.toLowerCase() &&
-          r.amount === receiptData.amount
-      );
-
-      let updatedReceipts;
-
-      if (existingReceiptIndex !== -1) {
-        // Update existing receipt
-        isUpdate = true;
-        updatedReceipts = [...prev];
-        const existingReceipt = updatedReceipts[existingReceiptIndex];
-        updatedReceipts[existingReceiptIndex] = {
-          ...existingReceipt,
-          ...receiptData,
-          imageUrl: imageUrl || existingReceipt.imageUrl,
-        };
-      } else {
-        // Add new receipt
-        isUpdate = false;
-        const newReceipt: Receipt = {
-          id: new Date().toISOString() + Math.random(),
-          ...receiptData,
-          imageUrl,
-        };
-        updatedReceipts = [newReceipt, ...prev];
-      }
-      return updatedReceipts;
-    });
-    lastToastInfo.current = { type: isUpdate ? 'update' : 'add', location: receiptData.location };
   };
   
   const handleUpdateReceipt = (updatedReceipt: Receipt) => {
-    setReceipts(prev => 
-      prev.map(r => r.id === updatedReceipt.id ? updatedReceipt : r)
-    );
-    lastToastInfo.current = { type: 'edit' };
+    if (!user || !firestore || !updatedReceipt.id) return;
+    const docRef = doc(firestore, `users/${user.uid}/fuel_receipts`, updatedReceipt.id);
+    updateDocumentNonBlocking(docRef, { ...updatedReceipt, updatedAt: serverTimestamp() });
     setEditingReceipt(null);
+    toast({
+        title: 'Transaction Updated',
+        description: 'Your changes have been saved.',
+    });
   }
 
   const handleNewReceiptUpload = async (dataUri: string) => {
@@ -158,18 +112,23 @@ export default function Dashboard() {
         variant: 'destructive',
       });
     } else {
-      addOrUpdateReceipt(result.data, dataUri);
+      await addOrUpdateReceipt(result.data, dataUri);
     }
     setIsLoading(false);
   };
 
-  const handleNewManualReceipt = (data: ExtractReceiptDataOutput) => {
-    addOrUpdateReceipt(data, ''); // No image for manual entry
+  const handleNewManualReceipt = async (data: ExtractReceiptDataOutput) => {
+    await addOrUpdateReceipt(data, ''); // No image for manual entry
   };
 
   const handleDeleteReceipt = (id: string) => {
-    setReceipts(prev => prev.filter(receipt => receipt.id !== id));
-    lastToastInfo.current = { type: 'delete' };
+    if(!user || !firestore) return;
+    const docRef = doc(firestore, `users/${user.uid}/fuel_receipts`, id);
+    deleteDocumentNonBlocking(docRef);
+    toast({
+        title: 'Receipt Removed',
+        description: 'The transaction has been deleted.',
+    });
   };
 
   const currentMonthSpending = useMemo(() => {
@@ -192,7 +151,7 @@ export default function Dashboard() {
           <ReceiptEntry onNewReceiptUpload={handleNewReceiptUpload} onNewManualReceipt={handleNewManualReceipt} isLoading={isLoading} />
           <BudgetTracker
             budget={budget}
-            onBudgetChange={setBudget}
+            onBudgetChange={handleBudgetChange}
             currentSpending={currentMonthSpending}
           />
         </div>
