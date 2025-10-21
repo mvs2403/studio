@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { Receipt } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { extractDataFromReceipt } from '@/app/actions';
@@ -13,12 +13,18 @@ import { ExtractReceiptDataOutput } from '@/ai/flows/extract-receipt-data';
 const BUDGET_STORAGE_KEY = 'fuelwise_budget';
 const RECEIPTS_STORAGE_KEY = 'fuelwise_receipts';
 
+type ToastInfo = {
+  type: 'add' | 'update' | 'delete';
+  location?: string;
+};
+
 export default function Dashboard() {
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [budget, setBudget] = useState<number>(3000);
   const [isLoading, setIsLoading] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
   const { toast } = useToast();
+  const lastToastInfo = useRef<ToastInfo | null>(null);
 
   // Effect for loading data from localStorage on initial render
   useEffect(() => {
@@ -58,17 +64,38 @@ export default function Dashboard() {
     }
   }, [budget]);
 
-  // Effect for saving receipts to localStorage
+  // Effect for saving receipts to localStorage and showing toasts
   useEffect(() => {
     try {
         localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts));
+        if (lastToastInfo.current) {
+            const { type, location } = lastToastInfo.current;
+            if (type === 'add' && location) {
+                toast({
+                    title: 'Success!',
+                    description: `Added transaction from ${location}.`,
+                });
+            } else if (type === 'update' && location) {
+                toast({
+                    title: 'Transaction Updated',
+                    description: `Updated transaction from ${location}.`,
+                });
+            } else if (type === 'delete') {
+                toast({
+                    title: 'Receipt Removed',
+                    description: 'The transaction has been deleted.',
+                });
+            }
+            lastToastInfo.current = null; // Reset after showing
+        }
     } catch (error) {
         console.error("Failed to save receipts to localStorage", error);
         setStorageError("Could not save your receipts.");
     }
-  }, [receipts]);
+  }, [receipts, toast]);
 
   const addOrUpdateReceipt = (receiptData: ExtractReceiptDataOutput, imageUrl: string) => {
+    let isUpdate = false;
     setReceipts(prev => {
       const existingReceiptIndex = prev.findIndex(
         (r) =>
@@ -81,6 +108,7 @@ export default function Dashboard() {
 
       if (existingReceiptIndex !== -1) {
         // Update existing receipt
+        isUpdate = true;
         updatedReceipts = [...prev];
         const existingReceipt = updatedReceipts[existingReceiptIndex];
         updatedReceipts[existingReceiptIndex] = {
@@ -88,25 +116,19 @@ export default function Dashboard() {
           ...receiptData,
           imageUrl: imageUrl || existingReceipt.imageUrl,
         };
-        toast({
-          title: 'Transaction Updated',
-          description: `Updated transaction from ${receiptData.location}.`,
-        });
       } else {
         // Add new receipt
+        isUpdate = false;
         const newReceipt: Receipt = {
           id: new Date().toISOString() + Math.random(),
           ...receiptData,
           imageUrl,
         };
         updatedReceipts = [newReceipt, ...prev];
-        toast({
-          title: 'Success!',
-          description: `Added transaction from ${receiptData.location}.`,
-        });
       }
       return updatedReceipts;
     });
+    lastToastInfo.current = { type: isUpdate ? 'update' : 'add', location: receiptData.location };
   };
 
   const handleNewReceiptUpload = async (dataUri: string) => {
@@ -131,10 +153,7 @@ export default function Dashboard() {
 
   const handleDeleteReceipt = (id: string) => {
     setReceipts(prev => prev.filter(receipt => receipt.id !== id));
-    toast({
-      title: 'Receipt Removed',
-      description: 'The transaction has been deleted.',
-    });
+    lastToastInfo.current = { type: 'delete' };
   };
 
   const currentMonthSpending = useMemo(() => {
