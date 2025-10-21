@@ -1,3 +1,4 @@
+
 "use client";
 
 import React from 'react';
@@ -58,7 +59,7 @@ export default function ReceiptList({ receipts, onDeleteReceipt, onEditReceipt }
     }
   }
 
-  const sortedReceipts = [...receipts].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const sortedReceipts = [...(receipts || [])].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   return (
     <Card>
@@ -71,7 +72,7 @@ export default function ReceiptList({ receipts, onDeleteReceipt, onEditReceipt }
       </CardHeader>
       <CardContent>
         <ScrollArea className="h-[300px] w-full">
-            {receipts.length > 0 ? (
+            {(receipts || []).length > 0 ? (
                 <Table className="min-w-[600px]">
                     <TableHeader>
                     <TableRow>

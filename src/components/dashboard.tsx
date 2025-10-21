@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -50,11 +51,11 @@ export default function Dashboard() {
   };
   
   const addOrUpdateReceipt = async (receiptData: ExtractReceiptDataOutput, imageUrl: string) => {
-    if (!user || !firestore) return;
+    if (!user || !firestore || !receiptsRef) return;
     
     // Check for duplicates
     const q = query(
-      receiptsRef!,
+      receiptsRef,
       where("date", "==", receiptData.date),
       where("location", "==", receiptData.location),
       where("amount", "==", receiptData.amount)
@@ -82,7 +83,7 @@ export default function Dashboard() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
-      addDocumentNonBlocking(receiptsRef!, newReceipt);
+      addDocumentNonBlocking(receiptsRef, newReceipt);
       toast({
           title: 'Success!',
           description: `Added transaction from ${receiptData.location}.`,
@@ -136,7 +137,7 @@ export default function Dashboard() {
     const currentMonth = now.getMonth();
     const currentYear = now.getFullYear();
 
-    return receipts
+    return (receipts || [])
       .filter(receipt => {
         const receiptDate = new Date(receipt.date);
         return receiptDate.getMonth() === currentMonth && receiptDate.getFullYear() === currentYear;

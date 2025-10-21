@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useMemo } from 'react';
@@ -29,7 +30,7 @@ const chartConfig = {
 export default function SpendingAnalytics({ receipts }: SpendingAnalyticsProps) {
 
   const analyticsData = useMemo(() => {
-    const sortedReceipts = [...receipts]
+    const sortedReceipts = [...(receipts || [])]
         .filter(r => r.odometer && r.liters)
         .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
@@ -126,7 +127,7 @@ export default function SpendingAnalytics({ receipts }: SpendingAnalyticsProps) 
         <CardDescription>Your spending and fuel efficiency over the last 6 months.</CardDescription>
       </CardHeader>
       <CardContent>
-        {receipts.length > 0 ? (
+        {(receipts || []).length > 0 ? (
           <ChartContainer config={chartConfig} className="h-[250px] w-full">
             <ResponsiveContainer>
                 <ComposedChart data={analyticsData} margin={{ top: 20, right: 0, left: -20, bottom: 5 }}>
