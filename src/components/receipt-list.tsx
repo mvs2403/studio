@@ -37,9 +37,18 @@ interface ReceiptListProps {
 export default function ReceiptList({ receipts, onDeleteReceipt, onEditReceipt }: ReceiptListProps) {
     
   const formatCurrency = (amount: number, currency = 'ZAR') => {
+    let code = currency;
+    try {
+      // Test if the currency code is valid
+      new Intl.NumberFormat('en-ZA', { style: 'currency', currency: code }).format(0);
+    } catch (e) {
+      // Default to ZAR if the code is invalid
+      code = 'ZAR';
+    }
+
     return new Intl.NumberFormat('en-ZA', {
       style: 'currency',
-      currency: currency,
+      currency: code,
     }).format(amount);
   };
 
