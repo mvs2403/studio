@@ -1,11 +1,12 @@
 "use client";
 
 import React from 'react';
+import Image from 'next/image';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Trash2, Landmark, List } from 'lucide-react';
+import { Trash2, Landmark, List, Camera, FileText } from 'lucide-react';
 import type { Receipt } from '@/lib/types';
 import {
   AlertDialog,
@@ -17,7 +18,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+} from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 
 interface ReceiptListProps {
   receipts: Receipt[];
@@ -34,11 +42,19 @@ export default function ReceiptList({ receipts, onDeleteReceipt }: ReceiptListPr
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-ZA', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric'
-    });
+    try {
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) {
+        return "Invalid Date";
+      }
+      return date.toLocaleDateString('en-ZA', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric'
+      });
+    } catch (e) {
+      return "Invalid Date";
+    }
   }
 
   return (
@@ -59,6 +75,7 @@ export default function ReceiptList({ receipts, onDeleteReceipt }: ReceiptListPr
                         <TableHead>Date</TableHead>
                         <TableHead>Location</TableHead>
                         <TableHead className="text-right">Amount</TableHead>
+                        <TableHead className="text-center">Entry</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                     </TableHeader>
@@ -68,10 +85,33 @@ export default function ReceiptList({ receipts, onDeleteReceipt }: ReceiptListPr
                         <TableCell>{formatDate(receipt.date)}</TableCell>
                         <TableCell className="font-medium">{receipt.location}</TableCell>
                         <TableCell className="text-right">{formatCurrency(receipt.amount, receipt.currency)}</TableCell>
+                         <TableCell className="text-center">
+                          {receipt.imageUrl ? (
+                             <Dialog>
+                              <DialogTrigger asChild>
+                                <Button variant="ghost" size="icon" title="View Receipt Image">
+                                  <Camera className="h-4 w-4" />
+                                </Button>
+                              </DialogTrigger>
+                              <DialogContent className="max-w-md">
+                                <DialogHeader>
+                                  <DialogTitle>Receipt for {receipt.location}</DialogTitle>
+                                </DialogHeader>
+                                <div className="relative w-full h-96 rounded-md overflow-hidden border-2 border-dashed border-border flex items-center justify-center bg-muted/50 mt-4">
+                                    <Image src={receipt.imageUrl} alt={`Receipt for ${receipt.location}`} layout="fill" objectFit="contain" />
+                                </div>
+                              </DialogContent>
+                            </Dialog>
+                          ) : (
+                            <div title="Manual Entry">
+                              <FileText className="h-4 w-4 mx-auto text-muted-foreground" />
+                            </div>
+                          )}
+                        </TableCell>
                         <TableCell className="text-right">
                            <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="icon">
+                                <Button variant="ghost" size="icon" title="Delete Transaction">
                                     <Trash2 className="h-4 w-4 text-destructive" />
                                 </Button>
                               </AlertDialogTrigger>
@@ -97,7 +137,7 @@ export default function ReceiptList({ receipts, onDeleteReceipt }: ReceiptListPr
                 <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground">
                     <Landmark className="h-10 w-10 mb-2" />
                     <p>No transactions yet.</p>
-                    <p className="text-sm">Upload a receipt to get started.</p>
+                    <p className="text-sm">Upload a receipt or add one manually to get started.</p>
                 </div>
             )}
         </ScrollArea>

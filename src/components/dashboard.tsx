@@ -4,10 +4,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import type { Receipt } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { extractDataFromReceipt } from '@/app/actions';
-import ReceiptUploader from '@/components/receipt-uploader';
 import ReceiptList from '@/components/receipt-list';
 import BudgetTracker from '@/components/budget-tracker';
 import SpendingAnalytics from '@/components/spending-analytics';
+import ReceiptEntry from './receipt-entry';
+import { ExtractReceiptDataOutput } from '@/ai/flows/extract-receipt-data';
 
 const BUDGET_STORAGE_KEY = 'fuelwise_budget';
 const RECEIPTS_STORAGE_KEY = 'fuelwise_receipts';
@@ -54,7 +55,7 @@ export default function Dashboard() {
     }
   }, [receipts]);
 
-  const handleNewReceipt = async (dataUri: string) => {
+  const handleNewReceiptUpload = async (dataUri: string) => {
     setIsLoading(true);
     const result = await extractDataFromReceipt({ receiptDataUri: dataUri });
     
@@ -77,6 +78,19 @@ export default function Dashboard() {
       });
     }
     setIsLoading(false);
+  };
+
+  const handleNewManualReceipt = (data: ExtractReceiptDataOutput) => {
+    const newReceipt: Receipt = {
+      id: new Date().toISOString() + Math.random(),
+      ...data,
+      imageUrl: '', // No image for manual entry
+    };
+    setReceipts(prev => [newReceipt, ...prev]);
+    toast({
+      title: 'Success!',
+      description: `Added transaction from ${data.location}.`,
+    });
   };
 
   const handleDeleteReceipt = (id: string) => {
@@ -103,7 +117,7 @@ export default function Dashboard() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div className="lg:col-span-1 flex flex-col gap-6">
-        <ReceiptUploader onNewReceipt={handleNewReceipt} isLoading={isLoading} />
+        <ReceiptEntry onNewReceiptUpload={handleNewReceiptUpload} onNewManualReceipt={handleNewManualReceipt} isLoading={isLoading} />
         <BudgetTracker
           budget={budget}
           onBudgetChange={setBudget}
