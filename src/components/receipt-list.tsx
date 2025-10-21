@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Trash2, Landmark, List, Camera, FileText, Gauge } from 'lucide-react';
+import { Trash2, Edit, Camera, FileText, Gauge, List } from 'lucide-react';
 import type { Receipt } from '@/lib/types';
 import {
   AlertDialog,
@@ -30,9 +30,10 @@ import {
 interface ReceiptListProps {
   receipts: Receipt[];
   onDeleteReceipt: (id: string) => void;
+  onEditReceipt: (receipt: Receipt) => void;
 }
 
-export default function ReceiptList({ receipts, onDeleteReceipt }: ReceiptListProps) {
+export default function ReceiptList({ receipts, onDeleteReceipt, onEditReceipt }: ReceiptListProps) {
     
   const formatCurrency = (amount: number, currency = 'ZAR') => {
     return new Intl.NumberFormat('en-ZA', {
@@ -113,6 +114,9 @@ export default function ReceiptList({ receipts, onDeleteReceipt }: ReceiptListPr
                           )}
                         </TableCell>
                         <TableCell className="text-right">
+                           <Button variant="ghost" size="icon" title="Edit Transaction" onClick={() => onEditReceipt(receipt)}>
+                                <Edit className="h-4 w-4" />
+                            </Button>
                            <AlertDialog>
                               <AlertDialogTrigger asChild>
                                 <Button variant="ghost" size="icon" title="Delete Transaction">
@@ -128,7 +132,7 @@ export default function ReceiptList({ receipts, onDeleteReceipt }: ReceiptListPr
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
                                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => onDeleteReceipt(receipt.id)} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+                                  <AlertDialogAction onClick={() => onDeleteReceipt(receipt.id!)} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
                                 </AlertDialogFooter>
                               </AlertDialogContent>
                             </AlertDialog>

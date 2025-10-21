@@ -1,6 +1,6 @@
 import type { ExtractReceiptDataOutput } from '@/ai/flows/extract-receipt-data';
 
 export type Receipt = ExtractReceiptDataOutput & {
-  id: string;
+  id?: string;
   imageUrl: string;
 };

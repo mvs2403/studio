@@ -9,12 +9,13 @@ import BudgetTracker from '@/components/budget-tracker';
 import SpendingAnalytics from '@/components/spending-analytics';
 import ReceiptEntry from './receipt-entry';
 import { ExtractReceiptDataOutput } from '@/ai/flows/extract-receipt-data';
+import { EditReceiptSheet } from './edit-receipt-sheet';
 
 const BUDGET_STORAGE_KEY = 'fuelwise_budget';
 const RECEIPTS_STORAGE_KEY = 'fuelwise_receipts';
 
 type ToastInfo = {
-  type: 'add' | 'update' | 'delete';
+  type: 'add' | 'update' | 'delete' | 'edit';
   location?: string;
 };
 
@@ -25,6 +26,8 @@ export default function Dashboard() {
   const [storageError, setStorageError] = useState<string | null>(null);
   const { toast } = useToast();
   const lastToastInfo = useRef<ToastInfo | null>(null);
+  const [editingReceipt, setEditingReceipt] = useState<Receipt | null>(null);
+
 
   // Effect for loading data from localStorage on initial render
   useEffect(() => {
@@ -85,6 +88,11 @@ export default function Dashboard() {
                     title: 'Receipt Removed',
                     description: 'The transaction has been deleted.',
                 });
+            } else if (type === 'edit') {
+              toast({
+                  title: 'Transaction Updated',
+                  description: 'Your changes have been saved.',
+              });
             }
             lastToastInfo.current = null; // Reset after showing
         }
@@ -130,6 +138,14 @@ export default function Dashboard() {
     });
     lastToastInfo.current = { type: isUpdate ? 'update' : 'add', location: receiptData.location };
   };
+  
+  const handleUpdateReceipt = (updatedReceipt: Receipt) => {
+    setReceipts(prev => 
+      prev.map(r => r.id === updatedReceipt.id ? updatedReceipt : r)
+    );
+    lastToastInfo.current = { type: 'edit' };
+    setEditingReceipt(null);
+  }
 
   const handleNewReceiptUpload = async (dataUri: string) => {
     setIsLoading(true);
@@ -170,19 +186,27 @@ export default function Dashboard() {
   }, [receipts]);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div className="lg:col-span-1 flex flex-col gap-6">
-        <ReceiptEntry onNewReceiptUpload={handleNewReceiptUpload} onNewManualReceipt={handleNewManualReceipt} isLoading={isLoading} />
-        <BudgetTracker
-          budget={budget}
-          onBudgetChange={setBudget}
-          currentSpending={currentMonthSpending}
-        />
+    <>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-1 flex flex-col gap-6">
+          <ReceiptEntry onNewReceiptUpload={handleNewReceiptUpload} onNewManualReceipt={handleNewManualReceipt} isLoading={isLoading} />
+          <BudgetTracker
+            budget={budget}
+            onBudgetChange={setBudget}
+            currentSpending={currentMonthSpending}
+          />
+        </div>
+        <div className="lg:col-span-2 flex flex-col gap-6">
+          <SpendingAnalytics receipts={receipts} />
+          <ReceiptList receipts={receipts} onDeleteReceipt={handleDeleteReceipt} onEditReceipt={setEditingReceipt} />
+        </div>
       </div>
-      <div className="lg:col-span-2 flex flex-col gap-6">
-        <SpendingAnalytics receipts={receipts} />
-        <ReceiptList receipts={receipts} onDeleteReceipt={handleDeleteReceipt} />
-      </div>
-    </div>
+      <EditReceiptSheet
+        receipt={editingReceipt}
+        isOpen={!!editingReceipt}
+        onClose={() => setEditingReceipt(null)}
+        onSave={handleUpdateReceipt}
+      />
+    </>
   );
 }
