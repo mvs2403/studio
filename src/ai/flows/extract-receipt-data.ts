@@ -1,7 +1,7 @@
 'use server';
 
 /**
- * @fileOverview This flow extracts data (date, amount, location) from a petrol receipt image.
+ * @fileOverview This flow extracts data (date, amount, location, odometer, liters) from a petrol receipt image.
  *
  * - extractReceiptData - A function that handles the receipt data extraction process.
  * - ExtractReceiptDataInput - The input type for the extractReceiptData function.
@@ -25,6 +25,8 @@ const ExtractReceiptDataOutputSchema = z.object({
   amount: z.number().describe('The total amount spent on petrol.'),
   location: z.string().describe('The name of the petrol station.'),
   currency: z.string().describe('The currency of the amount spent.'),
+  odometer: z.number().describe('The odometer reading from the receipt.'),
+  liters: z.number().describe('The volume of fuel in liters.'),
 });
 export type ExtractReceiptDataOutput = z.infer<typeof ExtractReceiptDataOutputSchema>;
 
@@ -44,6 +46,8 @@ const prompt = ai.definePrompt({
   - Amount: The total amount spent on petrol.
   - Location: The name of the petrol station.
   - Currency: The currency of the amount spent.
+  - Odometer: The odometer or mileage reading from the receipt.
+  - Liters: The volume of fuel purchased in liters.
 
   Receipt Image: {{media url=receiptDataUri}}
 

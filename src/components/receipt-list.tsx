@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Trash2, Landmark, List, Camera, FileText } from 'lucide-react';
+import { Trash2, Landmark, List, Camera, FileText, Gauge } from 'lucide-react';
 import type { Receipt } from '@/lib/types';
 import {
   AlertDialog,
@@ -37,7 +37,7 @@ export default function ReceiptList({ receipts, onDeleteReceipt }: ReceiptListPr
   const formatCurrency = (amount: number, currency = 'ZAR') => {
     return new Intl.NumberFormat('en-ZA', {
       style: 'currency',
-      currency,
+      currency: currency,
     }).format(amount);
   };
 
@@ -57,6 +57,8 @@ export default function ReceiptList({ receipts, onDeleteReceipt }: ReceiptListPr
     }
   }
 
+  const sortedReceipts = [...receipts].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
   return (
     <Card>
       <CardHeader>
@@ -75,16 +77,18 @@ export default function ReceiptList({ receipts, onDeleteReceipt }: ReceiptListPr
                         <TableHead>Date</TableHead>
                         <TableHead>Location</TableHead>
                         <TableHead className="text-right">Amount</TableHead>
+                        <TableHead className="text-right">Odometer</TableHead>
                         <TableHead className="text-center">Entry</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                     </TableHeader>
                     <TableBody>
-                    {receipts.map((receipt) => (
+                    {sortedReceipts.map((receipt) => (
                         <TableRow key={receipt.id}>
                         <TableCell>{formatDate(receipt.date)}</TableCell>
                         <TableCell className="font-medium">{receipt.location}</TableCell>
                         <TableCell className="text-right">{formatCurrency(receipt.amount, receipt.currency)}</TableCell>
+                        <TableCell className="text-right">{receipt.odometer} km</TableCell>
                          <TableCell className="text-center">
                           {receipt.imageUrl ? (
                              <Dialog>
@@ -135,7 +139,7 @@ export default function ReceiptList({ receipts, onDeleteReceipt }: ReceiptListPr
                 </Table>
             ) : (
                 <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground">
-                    <Landmark className="h-10 w-10 mb-2" />
+                    <Gauge className="h-10 w-10 mb-2" />
                     <p>No transactions yet.</p>
                     <p className="text-sm">Upload a receipt or add one manually to get started.</p>
                 </div>

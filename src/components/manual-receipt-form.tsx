@@ -22,6 +22,8 @@ const FormSchema = z.object({
   amount: z.coerce.number().positive({ message: "Amount must be positive" }),
   location: z.string().min(1, { message: "Location is required" }),
   currency: z.string().min(2, { message: "Currency code is required (e.g., ZAR)" }).max(3),
+  odometer: z.coerce.number().positive({ message: "Odometer reading must be a positive number" }),
+  liters: z.coerce.number().positive({ message: "Liters must be a positive number" }),
 });
 
 export default function ManualReceiptForm({ onNewManualReceipt }: ManualReceiptFormProps) {
@@ -32,6 +34,8 @@ export default function ManualReceiptForm({ onNewManualReceipt }: ManualReceiptF
       amount: '' as any, // Prevent uncontrolled to controlled error
       location: "",
       currency: "ZAR",
+      odometer: '' as any,
+      liters: '' as any,
     },
   });
 
@@ -72,32 +76,62 @@ export default function ManualReceiptForm({ onNewManualReceipt }: ManualReceiptF
             </FormItem>
           )}
         />
-        <FormField
-          control={form.control}
-          name="amount"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Amount</FormLabel>
-              <FormControl>
-                <Input type="number" placeholder="0.00" {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="currency"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Currency</FormLabel>
-              <FormControl>
-                <Input placeholder="e.g., ZAR" {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        <div className="grid grid-cols-2 gap-4">
+          <FormField
+            control={form.control}
+            name="amount"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Amount</FormLabel>
+                <FormControl>
+                  <Input type="number" placeholder="0.00" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="currency"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Currency</FormLabel>
+                <FormControl>
+                  <Input placeholder="e.g., ZAR" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+            <FormField
+            control={form.control}
+            name="odometer"
+            render={({ field }) => (
+                <FormItem>
+                <FormLabel>Odometer (km)</FormLabel>
+                <FormControl>
+                    <Input type="number" placeholder="12345" {...field} />
+                </FormControl>
+                <FormMessage />
+                </FormItem>
+            )}
+            />
+            <FormField
+            control={form.control}
+            name="liters"
+            render={({ field }) => (
+                <FormItem>
+                <FormLabel>Liters</FormLabel>
+                <FormControl>
+                    <Input type="number" placeholder="40.5" {...field} step="0.01" />
+                </FormControl>
+                <FormMessage />
+                </FormItem>
+            )}
+            />
+        </div>
         <Button type="submit" className="w-full">
           Add Transaction
         </Button>
