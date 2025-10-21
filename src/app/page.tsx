@@ -40,7 +40,7 @@ export default function Home() {
             <div className="bg-primary/20 p-2 rounded-lg">
               <Fuel className="h-8 w-8 text-primary" />
             </div>
-            <h1 className="text-3xl md:text-4xl font-bold text-foreground">FuelWise</h1>
+            <h1 className="text-3xl md:text-4xl font-bold text-foreground">Fuel Tracker</h1>
           </div>
           <p className="mt-2 text-muted-foreground">
             Your smart assistant for tracking petrol spending and staying on budget.

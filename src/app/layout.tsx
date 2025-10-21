@@ -4,7 +4,7 @@ import './globals.css';
 import { FirebaseClientProvider } from '@/firebase';
 
 export const metadata: Metadata = {
-  title: 'FuelWise',
+  title: 'Fuel Tracker',
   description: 'Track your petrol spending and stay on budget.',
 };
 

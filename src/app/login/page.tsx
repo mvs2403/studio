@@ -90,7 +90,7 @@ export default function LoginPage() {
           <div className="mx-auto bg-primary/20 p-3 rounded-lg w-fit mb-4">
             <Fuel className="h-10 w-10 text-primary" />
           </div>
-          <CardTitle>Welcome to FuelWise</CardTitle>
+          <CardTitle>Welcome to Fuel Tracker</CardTitle>
           <CardDescription>Sign in to track your fuel expenses.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -138,4 +138,5 @@ export default function LoginPage() {
     </div>
   );
 }
+
 
