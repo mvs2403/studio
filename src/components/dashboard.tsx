@@ -55,6 +55,45 @@ export default function Dashboard() {
     }
   }, [receipts]);
 
+  const addOrUpdateReceipt = (receiptData: ExtractReceiptDataOutput, imageUrl: string) => {
+    setReceipts(prev => {
+      const existingReceiptIndex = prev.findIndex(
+        (r) =>
+          new Date(r.date).toDateString() === new Date(receiptData.date).toDateString() &&
+          r.location.toLowerCase() === receiptData.location.toLowerCase() &&
+          r.amount === receiptData.amount
+      );
+
+      if (existingReceiptIndex !== -1) {
+        // Update existing receipt
+        const updatedReceipts = [...prev];
+        const existingReceipt = updatedReceipts[existingReceiptIndex];
+        updatedReceipts[existingReceiptIndex] = {
+          ...existingReceipt,
+          ...receiptData,
+          imageUrl: imageUrl || existingReceipt.imageUrl, // Keep original image if new one is not provided
+        };
+        toast({
+          title: 'Transaction Updated',
+          description: `Updated transaction from ${receiptData.location}.`,
+        });
+        return updatedReceipts;
+      } else {
+        // Add new receipt
+        const newReceipt: Receipt = {
+          id: new Date().toISOString() + Math.random(),
+          ...receiptData,
+          imageUrl,
+        };
+        toast({
+          title: 'Success!',
+          description: `Added transaction from ${receiptData.location}.`,
+        });
+        return [newReceipt, ...prev];
+      }
+    });
+  };
+
   const handleNewReceiptUpload = async (dataUri: string) => {
     setIsLoading(true);
     const result = await extractDataFromReceipt({ receiptDataUri: dataUri });
@@ -66,31 +105,13 @@ export default function Dashboard() {
         variant: 'destructive',
       });
     } else {
-      const newReceipt: Receipt = {
-        id: new Date().toISOString() + Math.random(),
-        ...result.data,
-        imageUrl: dataUri,
-      };
-      setReceipts(prev => [newReceipt, ...prev]);
-      toast({
-        title: 'Success!',
-        description: `Added transaction from ${result.data.location}.`,
-      });
+      addOrUpdateReceipt(result.data, dataUri);
     }
     setIsLoading(false);
   };
 
   const handleNewManualReceipt = (data: ExtractReceiptDataOutput) => {
-    const newReceipt: Receipt = {
-      id: new Date().toISOString() + Math.random(),
-      ...data,
-      imageUrl: '', // No image for manual entry
-    };
-    setReceipts(prev => [newReceipt, ...prev]);
-    toast({
-      title: 'Success!',
-      description: `Added transaction from ${data.location}.`,
-    });
+    addOrUpdateReceipt(data, ''); // No image for manual entry
   };
 
   const handleDeleteReceipt = (id: string) => {
