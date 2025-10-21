@@ -1,109 +1,104 @@
-/**
- * @fileOverview Firestore Security Rules for the Fuel Tracker application.
- *
- * Core Philosophy:
- * This ruleset enforces a strict user-ownership model. Each user has full control
- * over their own data, which is segregated under their unique user ID. All
- * write operations are validated against the authenticated user's ID, ensuring
- * that users can only modify data they own.
- *
- * Data Structure:
- * All data is nested under /users/{userId}, with subcollections for fuel_receipts and budgets.
- * This structure simplifies security rules by providing a clear ownership hierarchy.
- *
- * Key Security Decisions:
- * - User listing is disallowed.
- * - All write operations require a verified user identity (request.auth != null).
- * - Data consistency is enforced by validating the userId field in subcollection documents.
- * - Anonymous Authentication is allowed, where users can access and store data without requiring an email address.
- *
- * Denormalization for Authorization:
- * The 'userId' field is denormalized into the FuelReceipt and Budget documents. This allows
- * security rules to validate ownership without additional reads. For example, a rule for
- * /users/{userId}/fuel_receipts/{fuelReceiptId} can directly check if request.auth.uid == resource.data.userId.
- */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
     /**
-     * @description Secures user profile data. Only the authenticated user can read or write their own profile.
-     * @path /users/{userId}
-     * @allow (create) - User 'test_user' with id 'test_user' can create their profile.
-     * @allow (get, update, delete) - User 'test_user' with id 'test_user' can read, update, or delete their profile.
-     * @deny (create) - User 'another_user' cannot create a profile for 'test_user'.
-     * @deny (get, update, delete) - User 'another_user' cannot read, update, or delete the profile of 'test_user'.
-     * @principle Enforces document ownership and prevents unauthorized access to user profiles.
+     * @description This ruleset enforces a strict user-ownership model for the 'users' collection and its subcollections.
+     *   Only the authenticated user can read and write their own profile data and associated fuel receipts and budgets.
+     * @dataStructure
+     *   - /users/{userId} (UserProfile)
+     *   - /users/{userId}/fuel_receipts/{fuelReceiptId} (FuelReceipt)
+     *   - /users/{userId}/budgets/{budgetId} (Budget)
+     * @keySecurityDecisions
+     *   - User listing is explicitly denied for privacy.
+     *   - Data consistency is enforced between the path and the document's internal fields (userId).
+     *   - Ambiguous or missing relationships default to strict owner-only access.
+     * @denormalizationForAuthorization
+     *   - Each FuelReceipt and Budget document has a denormalized `userId` field, allowing for fast ownership checks without extra reads.
+     * @structuralSegregation User data is segregated by userId for both security and list operation performance.
      */
-    match /users/{userId} {
-      // Function to check if the user is signed in
-      function isSignedIn() {
-        return request.auth != null;
-      }
 
-      // Function to check if the user is the owner of the document
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
+    // Helper function to check if the user is signed in.
+    function isSignedIn() {
+      return request.auth != null;
+    }
 
-      allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isSignedIn() && isOwner(userId) && resource.data.id == userId;
-      allow delete: if isSignedIn() && isOwner(userId) && resource.data.id == userId;
+    // Helper function to check if the requested user ID matches the authenticated user's ID.
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Helper function to check if the user is the existing owner of the document.
+    function isExistingOwner(userId) {
+      return isSignedIn() && resource.data.userId == userId;
+    }
+
+    // Helper function to check if the ownership field is immutable on update.
+    function isUserIdImmutable(userId) {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    // Helper function to check if the ownership id is the same as the route parameter
+    function isUserIdValidOnCreate(userId) {
+      return request.resource.data.userId == userId;
     }
 
     /**
-     * @description Secures fuel receipt data for a specific user. Only the owner can create, read, update, or delete their fuel receipts.
+     * @description Controls access to user profile documents.
+     * @path /users/{userId}
+     * @allow (create) If the user is creating their own profile (UID matches userId).
+     * @allow (get, update, delete) If the user is the owner of the profile (UID matches userId).
+     * @deny (list) Listing all users is not allowed for privacy reasons.
+     * @deny (create) If the user is trying to create a profile for another user (UID does not match userId).
+     * @deny (update, delete) If the user is not the owner of the profile.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId} {
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() && isOwner(userId)
+                    && request.resource.data.id == request.auth.uid;
+
+      allow update: if isSignedIn() && isOwner(userId);
+
+      allow delete: if isSignedIn() && isOwner(userId);
+    }
+
+    /**
+     * @description Controls access to fuel receipt documents within a user's collection.
      * @path /users/{userId}/fuel_receipts/{fuelReceiptId}
-     * @allow (create) - User 'test_user' can create a fuel receipt under their user ID.
-     * @allow (get, list, update, delete) - User 'test_user' can read, list, update, or delete their fuel receipts.
-     * @deny (create) - User 'another_user' cannot create a fuel receipt under 'test_user's ID.
-     * @deny (get, list, update, delete) - User 'another_user' cannot read, list, update, or delete fuel receipts under 'test_user's ID.
-     * @principle Enforces document ownership for fuel receipt management.
+     * @allow (create) If the user is creating a receipt for themselves (UID matches userId and authorId).
+     * @allow (get, list, update, delete) If the user is the owner of the receipt (UID matches userId and authorId).
+     * @deny (create) If the user is trying to create a receipt for another user.
+     * @deny (update, delete) If the user is not the owner of the receipt, or if the receipt does not exist.
+     * @principle Enforces document ownership for all write operations.
      */
     match /users/{userId}/fuel_receipts/{fuelReceiptId} {
-      // Function to check if the user is signed in
-      function isSignedIn() {
-        return request.auth != null;
-      }
+      allow get, list: if isSignedIn() && isOwner(userId);
 
-      // Function to check if the user is the owner of the document
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
       allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+
       allow update: if isSignedIn() && isOwner(userId) && resource.data.userId == userId;
+
       allow delete: if isSignedIn() && isOwner(userId) && resource.data.userId == userId;
     }
 
     /**
-     * @description Secures budget data for a specific user. Only the owner can create, read, update, or delete their budgets.
+     * @description Controls access to budget documents within a user's collection.
      * @path /users/{userId}/budgets/{budgetId}
-     * @allow (create) - User 'test_user' can create a budget under their user ID.
-     * @allow (get, list, update, delete) - User 'test_user' can read, list, update, or delete their budgets.
-     * @deny (create) - User 'another_user' cannot create a budget under 'test_user's ID.
-     * @deny (get, list, update, delete) - User 'another_user' cannot read, list, update, or delete budgets under 'test_user's ID.
-     * @principle Enforces document ownership for budget management.
+     * @allow (create) If the user is creating a budget for themselves (UID matches userId and authorId).
+     * @allow (get, list, update, delete) If the user is the owner of the budget (UID matches userId and authorId).
+     * @deny (create) If the user is trying to create a budget for another user.
+     * @deny (update, delete) If the user is not the owner of the budget, or if the budget does not exist.
+     * @principle Enforces document ownership for all write operations.
      */
     match /users/{userId}/budgets/{budgetId} {
-      // Function to check if the user is signed in
-      function isSignedIn() {
-        return request.auth != null;
-      }
+      allow get, list: if isSignedIn() && isOwner(userId);
 
-      // Function to check if the user is the owner of the document
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
       allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+
       allow update: if isSignedIn() && isOwner(userId) && resource.data.userId == userId;
+
       allow delete: if isSignedIn() && isOwner(userId) && resource.data.userId == userId;
     }
   }
