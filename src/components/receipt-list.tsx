@@ -72,7 +72,7 @@ export default function ReceiptList({ receipts, onDeleteReceipt, onEditReceipt }
       <CardContent>
         <ScrollArea className="h-[300px] w-full">
             {receipts.length > 0 ? (
-                <Table>
+                <Table className="min-w-[600px]">
                     <TableHeader>
                     <TableRow>
                         <TableHead>Date</TableHead>
