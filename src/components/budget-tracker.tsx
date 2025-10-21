@@ -61,9 +61,7 @@ export default function BudgetTracker({ budget, onBudgetChange, currentSpending 
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-2">
-            <div className="relative h-4 w-full overflow-hidden rounded-full bg-secondary">
-                <Progress value={progress} className="h-full" indicatorClassName={progressColor} />
-            </div>
+            <Progress value={progress} className="h-4" indicatorClassName={progressColor} />
             <div className="flex justify-between text-sm">
                 <span className="font-medium">{formatCurrency(currentSpending)}</span>
                 <span className="text-muted-foreground"> of {formatCurrency(budget)}</span>
@@ -101,17 +99,3 @@ export default function BudgetTracker({ budget, onBudgetChange, currentSpending 
     </Card>
   );
 }
-
-// Custom Progress component to allow indicator color change
-const CustomProgress = React.forwardRef<
-  React.ElementRef<typeof Progress>,
-  React.ComponentPropsWithoutRef<typeof Progress> & { indicatorClassName?: string }
->(({ className, value, indicatorClassName, ...props }, ref) => (
-  <Progress ref={ref} className={className} value={value} {...props}>
-    <Progress.Indicator
-      className={`h-full w-full flex-1 transition-all ${indicatorClassName}`}
-      style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
-    />
-  </Progress>
-));
-CustomProgress.displayName = "CustomProgress";
