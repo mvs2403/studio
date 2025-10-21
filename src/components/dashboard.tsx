@@ -20,6 +20,7 @@ export default function Dashboard() {
   const [storageError, setStorageError] = useState<string | null>(null);
   const { toast } = useToast();
 
+  // Effect for loading data from localStorage on initial render
   useEffect(() => {
     try {
       const storedBudget = localStorage.getItem(BUDGET_STORAGE_KEY);
@@ -36,6 +37,7 @@ export default function Dashboard() {
     }
   }, []);
 
+  // Effect for showing toast on storage error
   useEffect(() => {
     if (storageError) {
       toast({
@@ -46,19 +48,23 @@ export default function Dashboard() {
     }
   }, [storageError, toast]);
 
+  // Effect for saving budget to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify(budget));
     } catch (error) {
       console.error("Failed to save budget to localStorage", error);
+      setStorageError("Could not save your budget settings.");
     }
   }, [budget]);
 
+  // Effect for saving receipts to localStorage
   useEffect(() => {
     try {
         localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts));
     } catch (error) {
         console.error("Failed to save receipts to localStorage", error);
+        setStorageError("Could not save your receipts.");
     }
   }, [receipts]);
 
@@ -71,20 +77,21 @@ export default function Dashboard() {
           r.amount === receiptData.amount
       );
 
+      let updatedReceipts;
+
       if (existingReceiptIndex !== -1) {
         // Update existing receipt
-        const updatedReceipts = [...prev];
+        updatedReceipts = [...prev];
         const existingReceipt = updatedReceipts[existingReceiptIndex];
         updatedReceipts[existingReceiptIndex] = {
           ...existingReceipt,
           ...receiptData,
-          imageUrl: imageUrl || existingReceipt.imageUrl, // Keep original image if new one is not provided
+          imageUrl: imageUrl || existingReceipt.imageUrl,
         };
         toast({
           title: 'Transaction Updated',
           description: `Updated transaction from ${receiptData.location}.`,
         });
-        return updatedReceipts;
       } else {
         // Add new receipt
         const newReceipt: Receipt = {
@@ -92,12 +99,13 @@ export default function Dashboard() {
           ...receiptData,
           imageUrl,
         };
+        updatedReceipts = [newReceipt, ...prev];
         toast({
           title: 'Success!',
           description: `Added transaction from ${receiptData.location}.`,
         });
-        return [newReceipt, ...prev];
       }
+      return updatedReceipts;
     });
   };
 
