@@ -78,6 +78,7 @@ export default function ReceiptList({ receipts, onDeleteReceipt, onEditReceipt }
                         <TableHead>Date</TableHead>
                         <TableHead>Location</TableHead>
                         <TableHead className="text-right">Amount</TableHead>
+                        <TableHead className="text-right">Liters</TableHead>
                         <TableHead className="text-right">Odometer</TableHead>
                         <TableHead className="text-center">Entry</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
@@ -89,6 +90,7 @@ export default function ReceiptList({ receipts, onDeleteReceipt, onEditReceipt }
                         <TableCell>{formatDate(receipt.date)}</TableCell>
                         <TableCell className="font-medium">{receipt.location}</TableCell>
                         <TableCell className="text-right">{formatCurrency(receipt.amount, receipt.currency)}</TableCell>
+                        <TableCell className="text-right">{receipt.liters.toFixed(2)} L</TableCell>
                         <TableCell className="text-right">{receipt.odometer} km</TableCell>
                          <TableCell className="text-center">
                           {receipt.imageUrl ? (
