@@ -29,7 +29,7 @@ export default function ManualReceiptForm({ onNewManualReceipt }: ManualReceiptF
     resolver: zodResolver(FormSchema),
     defaultValues: {
       date: format(new Date(), 'yyyy-MM-dd'),
-      amount: undefined,
+      amount: '' as any, // Prevent uncontrolled to controlled error
       location: "",
       currency: "ZAR",
     },
