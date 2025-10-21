@@ -17,6 +17,7 @@ export default function Dashboard() {
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [budget, setBudget] = useState<number>(3000);
   const [isLoading, setIsLoading] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -31,13 +32,19 @@ export default function Dashboard() {
       }
     } catch (error) {
       console.error("Failed to load data from localStorage", error);
+      setStorageError("There was an error reading your saved budget and receipts.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (storageError) {
       toast({
         title: "Could not load saved data",
-        description: "There was an error reading your saved budget and receipts.",
+        description: storageError,
         variant: "destructive",
       });
     }
-  }, [toast]);
+  }, [storageError, toast]);
 
   useEffect(() => {
     try {
